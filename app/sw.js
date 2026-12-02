@@ -1,4 +1,4 @@
-const C='gia-dat-v6';
+const C='gia-dat-v7';
 const F=['./','index.html','style.css','calc.js','app.js','manifest.json','data/data.json','icon-192.png','icon-512.png'];
 // reload: bỏ qua cache HTTP để lấy bản mới thật khi cập nhật
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));

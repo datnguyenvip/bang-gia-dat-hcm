@@ -90,4 +90,31 @@ ok('Từ/Đến một mốc',VT.rangeText(['x','Từ A','']).includes('Từ: T�
 ok('chỉ có mốc Đến',VT.rangeText(['x','','NGÃ 4'])==='Đến: NGÃ 4');
 ok('đủ hai mốc',VT.rangeText(['x','A','B'])==='Từ: A  →  Đến: B');
 ok('TRỌN ĐƯỜNG giữ nguyên',VT.rangeText(['x','TRỌN ĐƯỜNG',''])==='TRỌN ĐƯỜNG');
+// 11. dấu phẩy thập phân ở hình thể thửa đất (4,0 vs 4.0)
+const commaLong=c({R:'4,0',L:'25,0',st1:'60,0',st2:'20,0'});
+const dotLong=c({R:'4.0',L:'25.0',st1:'60.0',st2:'20.0'});
+ok('R="4,0" và L="25,0" ra cùng stripCount & total với "4.0"/"25.0"',
+  commaLong.stripCount===2&&dotLong.stripCount===2&&
+  commaLong.stripInfo&&commaLong.stripInfo.k&&commaLong.stripInfo.k[0]===5&&
+  Math.abs(commaLong.stripInfo.ratio-6.25)<1e-9&&
+  commaLong.total===dotLong.total&&commaLong.total!=null,
+  {commaLong:commaLong.total,dotLong:dotLong.total,si:commaLong.stripInfo});
+const commaShort=c({R:'4,0',L:'20,0'});
+const dotShort=c({R:'4.0',L:'20.0'});
+ok('R="4,0" và L="20,0" (không chia dải) giống "4.0"/"20.0"',
+  commaShort.stripCount===1&&commaShort.total===dotShort.total&&commaShort.total!=null);
+const badCommaR=c({R:'4,0,1',L:'25'});
+ok('R="4,0,1" báo lỗi và total=null',!!badCommaR.errors.R&&badCommaR.total===null,badCommaR.errors);
+const badCommaL=c({R:'4,0',L:'abc'});
+ok('L="abc" báo lỗi và total=null',!!badCommaL.errors.L&&badCommaL.total===null,badCommaL.errors);
+// 12. kiểm tra thực tế trên data.json: Nguyễn Huệ / nguyen hue
+const fs=require('fs');
+const realData=JSON.parse(fs.readFileSync(require('path').join(__dirname,'../app/data/data.json'),'utf8'));
+for(const q of ['Nguyễn Huệ','nguyen hue','  nguyễn   huệ  ']){
+  const sr=VT.searchRows(realData,q,'Tất cả',300);
+  ok(`data.json "${q}" đứng đầu là NGUYỄN HUỆ`,sr.items.length>0&&VT.norm(sr.items[0][1][0])==='nguyen hue',sr.items[0]&&sr.items[0][1][0]);
+  const firstNonNameIdx=sr.items.findIndex(([,r])=>!VT.norm(r[0]).includes('nguyen')||!VT.norm(r[0]).includes('hue'));
+  const lastExactIdx=sr.items.reduce((acc,[,r],idx)=>VT.norm(r[0])==='nguyen hue'?idx:acc,-1);
+  ok(`data.json "${q}" tất cả đường NGUYỄN HUỆ đứng trước đường chỉ khớp Từ/Đến`,lastExactIdx>=0&&(firstNonNameIdx===-1||lastExactIdx<firstNonNameIdx),{lastExactIdx,firstNonNameIdx});
+}
 console.log(`\n${pass} pass, ${fail} fail`);process.exit(fail?1:0);

@@ -132,14 +132,15 @@ function compute(i){
     }
     if(!Number.isFinite(total)){total=null;errors.area='Kết quả không hợp lệ';}
   }
-  return {errors,missing,notes,rows,pos,posName,unit,total,stripCount:si.n,hasPrice};
+  return {errors,missing,notes,rows,pos,posName,unit,total,stripCount:si.n,stripInfo:si,hasPrice};
 }
 
 // Tìm kiếm: khớp chính xác tên đường lên trước, sau đó mới cắt giới hạn.
 function searchRows(DATA,q,region,limit){
   q=norm(q.trim());
   const ws=q.split(/\s+/).filter(Boolean);
-  const bk=[[],[],[],[]];
+  const qNorm=ws.join(' ');
+  const bk=[[],[],[],[],[]];
   if(!ws.length)return {items:[],total:0};
   for(const a of DATA){
     if(region&&region!=='Tất cả'&&a.region!==region)continue;
@@ -147,7 +148,7 @@ function searchRows(DATA,q,region,limit){
       const key=(r.k||norm(r[0]+' '+r[1]+' '+r[2]+' '+(r[6]||'')))+' '+(a.k||norm(a.name));
       if(!ws.every(w=>key.includes(w)))return;
       const n=r.n||norm(r[0]);
-      const rank=n===q?0:n.startsWith(q)?1:ws.every(w=>n.includes(w))?2:3;
+      const rank=n===qNorm?0:n.startsWith(qNorm)?1:n.includes(qNorm)?2:ws.every(w=>n.includes(w))?3:4;
       bk[rank].push([a,r,i]);
     });
   }

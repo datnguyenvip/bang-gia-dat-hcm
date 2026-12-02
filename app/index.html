@@ -17,7 +17,7 @@
 <header>
   <div class="top">
     <h1>Giá đất TP.HCM</h1>
-    <button id="btnInfo" aria-label="Thông tin">ⓘ</button>
+    <button id="btnInfo" type="button" aria-label="Thông tin">ⓘ</button>
   </div>
   <div class="search">
     <input id="q" type="search" placeholder="Tìm tên đường, đoạn đường…" autocomplete="off">
@@ -34,7 +34,7 @@
 
   <section id="viewStreets" hidden>
     <div class="bar">
-      <button id="back">‹ Quay lại</button>
+      <button id="back" type="button">‹ Quay lại</button>
       <div id="areaTitle"></div>
     </div>
     <div class="tabs" id="types"></div>
@@ -58,21 +58,22 @@
 
 <div id="sheet" class="sheet" hidden>
   <div class="card">
-    <button class="close" id="closeSheet">✕</button>
+    <button class="close" id="closeSheet" type="button" aria-label="Đóng">✕</button>
     <div class="area" id="sArea"></div>
     <h2 id="sName"></h2>
     <div class="seg" id="sSeg"></div>
     <div id="sRange"></div>
     <div class="prices" id="sPrices"></div>
     <div class="calc vt" id="vtBox"></div>
-    <button class="copy" id="copy">Sao chép giá gốc</button>
+    <button class="copy" id="copy" type="button">Sao chép giá gốc</button>
   </div>
 </div>
 
 <div id="info" class="sheet" hidden>
   <div class="card">
-    <button class="close" id="closeInfo">✕</button>
+    <button class="close" id="closeInfo" type="button" aria-label="Đóng">✕</button>
     <h2>Thông tin</h2>
+    <p>Phiên bản ứng dụng: <b id="appVersion">1.2.1</b></p>
     <p>Nguồn văn bản: Nghị quyết số 87/2025/NQ-HĐND ngày 26/12/2025 của Hội đồng nhân dân TP.HCM, ban hành quy định bảng giá đất lần đầu áp dụng từ ngày 01/01/2026: TP.HCM cũ, Bình Dương cũ, Bà Rịa - Vũng Tàu cũ, Khu công nghệ cao. <a href="https://www.congbao.hochiminhcity.gov.vn/cong-bao/van-ban/nghi-quyet/so/87-2025-nq-hdnd/ngay/26-12-2025/48983?cbid=48995" target="_blank" rel="noopener noreferrer">Xem văn bản nguồn</a>.</p>
     <p>Đơn vị: <b>đồng/m²</b> (bảng gốc tính 1.000 đồng/m²). Ứng dụng chạy offline sau lần mở đầu tiên.</p>
     <p class="warn">Chỉ mang tính tham khảo. Vui lòng đối chiếu văn bản chính thức khi thực hiện thủ tục.</p>

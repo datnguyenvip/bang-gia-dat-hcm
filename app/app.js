@@ -48,8 +48,10 @@ function render(){
   $('#areaHint').textContent=`${as.length} phường/xã/khu vực · chọn để xem bảng giá đường`;
   $('#areaList').innerHTML=as.map(a=>`<div class="item" data-a="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="s">${esc(a.region)}</div></div><div class="p"><b>${a.rows.length}</b><small>đường</small></div></div>`).join('')||'<div class="empty">Không tìm thấy</div>';
 }
+function blurActive(){try{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();}catch(_){}}
+function findArea(id){return DATA.find(a=>a.id===id)||DATA[id]||null;}
 $('#qa').oninput=render;
-$('#areaList').onclick=e=>{const el=e.target.closest('[data-a]');if(!el)return;curArea=DATA[+el.dataset.a];$('#sort').value='name';render();scrollTo(0,0);};
+$('#areaList').onclick=e=>{const el=e.target&&e.target.closest?e.target.closest('[data-a]'):null;if(!el)return;const a=findArea(+el.dataset.a);if(!a)return;blurActive();curArea=a;$('#sort').value='name';render();scrollTo(0,0);};
 $('#back').onclick=()=>{curArea=null;render();};
 $('#q').oninput=render;
 $('#sort').onchange=render;
@@ -79,8 +81,11 @@ function renderSearch(){
   $('#searchList').innerHTML=res.items.map(([a,r,i])=>row(a,r,i).replace('<div class="s">',`<div class="s" style="color:var(--g)">${esc(a.name)}</div><div class="s">`)).join('')||'<div class="empty">Không tìm thấy kết quả</div>';
 }
 for(const id of ['#streetList','#searchList'])$(id).onclick=e=>{
-  const el=e.target.closest('[data-i]');if(!el)return;
-  const a=DATA[+el.dataset.a];sel=[a,a.rows[+el.dataset.i]];selKey=a.id+':'+el.dataset.i;sheetType=type;openSheet();
+  const el=e.target&&e.target.closest?e.target.closest('[data-i]'):null;if(!el)return;
+  const a=findArea(+el.dataset.a),idx=+el.dataset.i;
+  if(!a||!a.rows||!a.rows[idx])return;
+  blurActive();
+  sel=[a,a.rows[idx]];selKey=a.id+':'+idx;sheetType=type;openSheet();
 };
 
 /* ---------- Biểu mẫu xác định vị trí ---------- */
@@ -167,6 +172,7 @@ function openSheet(){
   $('#sRange').innerHTML=rt?`<div class="range">${esc(rt)}</div>`:'';
   renderPrices();
   syncForm();
+  const card=$('#sheet .card');if(card)card.scrollTop=0;
   $('#sheet').hidden=false;
   calc();
 }
@@ -175,58 +181,86 @@ function renderPrices(){
   $('#sPrices').innerHTML=TYPES.map(t=>`<div class="pr ${t[1]==sheetType?'on':''}" data-t="${t[1]}"><span>${t[0]}</span><b>${!(r[t[1]]>0)?'chưa có giá':fmt(r[t[1]])+' đ/m²'}</b></div>`).join('');
 }
 // Đổi loại đất trong chi tiết: chỉ đổi sheetType, KHÔNG đổi tab/sắp xếp của danh sách.
-$('#sPrices').onclick=e=>{const p=e.target.closest('[data-t]');if(!p)return;readForm();sheetType=+p.dataset.t;renderPrices();syncForm();calc();};
+$('#sPrices').onclick=e=>{const p=e.target&&e.target.closest?e.target.closest('[data-t]'):null;if(!p)return;readForm();sheetType=+p.dataset.t;renderPrices();syncForm();calc();};
 
 function calc(){
-  const f=readForm();
-  const r=sel[1],price=r[sheetType]>0?r[sheetType]:null;
-  const a=VT.parseNum(f.area);
-  const q=$('#quick');
-  q.textContent=(!a.err&&a.v>0&&price!=null)?`Tạm tính theo giá VT1 (chưa xét vị trí, hình thể): ≈ ${Math.round(a.v*price*1000).toLocaleString('vi-VN')} đồng`:'';
-  const inp={type:sheetType,base:price,mode:f.mode,area:f.area,R:f.R,L:f.L,st1:f.st1,st2:f.st2,st3:f.st3,h2:f.h2,h3:f.h3,
-    depthF:f.depthF,multi:f.multi,other:f.p[sheetType].other,special:f.special,
-    width:f.width,dirt:f.dirt,depthA:f.depthA,
-    useCur:f.useCur,ref:f.p[sheetType].ref,floor:f.p[sheetType].floor};
-  const res=VT.compute(inp);
   lastResult=null;
-  // dải diện tích chỉ hiện khi cần
-  const sc=res.stripCount;
-  $('#stripBox').hidden=sc<2;
-  for(let k=1;k<=3;k++)$('#w-st'+k).hidden=k>sc;
-  const si=VT.stripInfo(sheetType,+f.R,+f.L);
-  if(sc>=2)$('#stripNote').textContent=`Thửa dài ${Math.round(si.ratio*10)/10} lần chiều rộng. Nhập diện tích thực từng dải: dải 1 trong ${si.k[0]} lần chiều rộng${sc==2?', dải 2 phần còn lại':`, dải 2 từ ${si.k[0]} đến ${si.k[1]} lần, dải 3 trên ${si.k[1]} lần`}.`;
-  // hẻm: hiển thị vị trí suy ra từ bề rộng
-  $('#alleyPos').textContent=(f.mode==='alley'&&res.pos&&!res.errors.width)?'→ '+res.posName:'';
-  // thông báo lỗi từng ô
-  for(const id of NUMF){
-    const m=res.errors[id]||'';
-    const el=$('#e-'+id);if(el)el.textContent=m;
-    $('#'+id).classList.toggle('bad',!!m);
-  }
-  const out=$('#vtOut');
-  const errs=Object.keys(res.errors);
   $('#copyCalc').disabled=true;
-  if(errs.length){
-    out.innerHTML=`<div class="bad-box"><b>Kiểm tra lại dữ liệu nhập</b>${errs.map(k=>`<div>• ${esc(res.errors[k])}</div>`).join('')}<div class="note">Chưa tính tiền.</div></div>`;
-    return;
+  const out=$('#vtOut');
+  try{
+    const f=readForm();
+    const r=sel[1],price=r[sheetType]>0?r[sheetType]:null;
+    const a=VT.parseNum(f.area);
+    const q=$('#quick');
+    q.textContent=(!a.err&&a.v>0&&price!=null)?`Tạm tính theo giá VT1 (chưa xét vị trí, hình thể): ≈ ${Math.round(a.v*price*1000).toLocaleString('vi-VN')} đồng`:'';
+    const inp={type:sheetType,base:price,mode:f.mode,area:f.area,R:f.R,L:f.L,st1:f.st1,st2:f.st2,st3:f.st3,h2:f.h2,h3:f.h3,
+      depthF:f.depthF,multi:f.multi,other:f.p[sheetType].other,special:f.special,
+      width:f.width,dirt:f.dirt,depthA:f.depthA,
+      useCur:f.useCur,ref:f.p[sheetType].ref,floor:f.p[sheetType].floor};
+    const res=VT.compute(inp);
+    // dải diện tích chỉ hiện khi cần (dùng stripInfo đã chuẩn hóa dấu phẩy/chấm từ VT.compute)
+    const si=res.stripInfo||{n:1};
+    const sc=(res.errors.R||res.errors.L)?1:res.stripCount;
+    $('#stripBox').hidden=sc<2;
+    for(let k=1;k<=3;k++)$('#w-st'+k).hidden=k>sc;
+    if(sc>=2&&si.k&&Number.isFinite(si.ratio)){
+      $('#stripNote').textContent=`Thửa dài ${Math.round(si.ratio*10)/10} lần chiều rộng. Nhập diện tích thực từng dải: dải 1 trong ${si.k[0]} lần chiều rộng${sc==2?', dải 2 phần còn lại':`, dải 2 từ ${si.k[0]} đến ${si.k[1]} lần, dải 3 trên ${si.k[1]} lần`}.`;
+    }else{
+      $('#stripNote').textContent='';
+    }
+    // hẻm: hiển thị vị trí suy ra từ bề rộng
+    $('#alleyPos').textContent=(f.mode==='alley'&&res.pos&&!res.errors.width)?'→ '+res.posName:'';
+    // thông báo lỗi từng ô
+    for(const id of NUMF){
+      const m=res.errors[id]||'';
+      const el=$('#e-'+id);if(el)el.textContent=m;
+      $('#'+id).classList.toggle('bad',!!m);
+    }
+    const errs=Object.keys(res.errors);
+    if(errs.length){
+      out.innerHTML=`<div class="bad-box"><b>Kiểm tra lại dữ liệu nhập</b>${errs.map(k=>`<div>• ${esc(res.errors[k])}</div>`).join('')}<div class="note">Chưa tính tiền.</div></div>`;
+      return;
+    }
+    let h=res.posName?`<div><b>${esc(res.posName)}</b></div>`:'';
+    h+=res.rows.map(x=>`<div class="row"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('');
+    if(res.total!=null){
+      h+=`<div class="row big"><span>Thành tiền (ước tính)</span><span>${VT_vnd(res.total)}</span></div>`;
+      lastResult={res,f,r};$('#copyCalc').disabled=false;
+    }else if(res.missing.length)h+=`<div class="miss"><b>Chưa chốt thành tiền – còn thiếu:</b>${res.missing.map(m=>`<div>• ${esc(m)}</div>`).join('')}</div>`;
+    h+=res.notes.map(n=>`<div class="note">• ${esc(n)}</div>`).join('');
+    out.innerHTML=h;
+  }catch(err){
+    lastResult=null;
+    $('#copyCalc').disabled=true;
+    out.innerHTML=`<div class="bad-box"><b>Không thể tính với dữ liệu hiện tại</b><div>• ${esc(err&&err.message?err.message:'Dữ liệu không hợp lệ')}</div><div class="note">Chưa tính tiền.</div></div>`;
   }
-  let h=res.posName?`<div><b>${esc(res.posName)}</b></div>`:'';
-  h+=res.rows.map(x=>`<div class="row"><span>${esc(x[0])}</span><b>${esc(x[1])}</b></div>`).join('');
-  if(res.total!=null){
-    h+=`<div class="row big"><span>Thành tiền (ước tính)</span><span>${VT_vnd(res.total)}</span></div>`;
-    lastResult={res,f,r};$('#copyCalc').disabled=false;
-  }else if(res.missing.length)h+=`<div class="miss"><b>Chưa chốt thành tiền – còn thiếu:</b>${res.missing.map(m=>`<div>• ${esc(m)}</div>`).join('')}</div>`;
-  h+=res.notes.map(n=>`<div class="note">• ${esc(n)}</div>`).join('');
-  out.innerHTML=h;
 }
 const VT_vnd=n=>Math.round(n).toLocaleString('vi-VN')+' đồng';
-$('#closeSheet').onclick=()=>{$('#sheet').hidden=true;render();};
-$('#sheet').onclick=e=>{if(e.target.id=='sheet')$('#closeSheet').click();};
-$('#btnInfo').onclick=()=>$('#info').hidden=false;
-$('#closeInfo').onclick=()=>$('#info').hidden=true;
-$('#info').onclick=e=>{if(e.target.id=='info')$('#info').hidden=true;};
+function closeSheet(){$('#sheet').hidden=true;render();}
+function openInfo(){blurActive();const card=$('#info .card');if(card)card.scrollTop=0;$('#info').hidden=false;}
+function closeInfo(){$('#info').hidden=true;}
+$('#closeSheet').onclick=closeSheet;
+$('#sheet').onclick=e=>{if(e.target.id=='sheet')closeSheet();};
+$('#btnInfo').onclick=openInfo;
+$('#closeInfo').onclick=closeInfo;
+$('#info').onclick=e=>{if(e.target.id=='info')closeInfo();};
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#info').hidden)closeInfo();else if(!$('#sheet').hidden)closeSheet();});
 function copyText(t){
-  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert('Đã sao chép'),()=>prompt('Sao chép:',t));
+  const fallback=()=>{
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=t;ta.setAttribute('readonly','');
+      ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+      document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);
+      const ok=document.execCommand('copy');
+      document.body.removeChild(ta);
+      if(ok){alert('Đã sao chép');return;}
+    }catch(_){}
+    prompt('Sao chép:',t);
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>alert('Đã sao chép'),fallback);
+  }else fallback();
 }
 $('#copy').onclick=()=>{
   const [a,r]=sel;const rt=VT.rangeText(r);
@@ -237,4 +271,12 @@ $('#copyCalc').onclick=()=>{
   const {res,r}=lastResult,[a]=sel;
   copyText(`ƯỚC TÍNH (tham khảo, không phải giá chính thức)\n${r[0]} – ${a.name}, ${a.region}\nLoại đất: ${TNAME[sheetType]}\n${res.posName}\n`+res.rows.map(x=>`${x[0].trim()}: ${x[1]}`).join('\n')+`\nThành tiền ước tính: ${VT_vnd(res.total)}`);
 };
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const isNativeApp=!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform());
+if('serviceWorker' in navigator){
+  if(isNativeApp){
+    navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+    if('caches' in window)caches.keys().then(ks=>ks.filter(k=>k.startsWith('gia-dat-')).forEach(k=>caches.delete(k))).catch(()=>{});
+  }else{
+    navigator.serviceWorker.register('sw.js');
+  }
+}
